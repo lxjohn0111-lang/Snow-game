@@ -11,6 +11,7 @@ import { ITEMS, icon } from '../items.js';
 import { FireFX, makeTreeGeometry, buildCampfire } from '../world/props.js';
 import { MeshBuilder } from '../world/builder.js';
 import { fmtTime, clamp } from '../util.js';
+const ONLINE = typeof __ARTIFACT__ === 'undefined' || !__ARTIFACT__;
 
 const $ = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
 const coinHTML = (n) => `<span class="coin"></span><span>${n}</span>`;
@@ -137,7 +138,7 @@ export class Menus {
       const b = e.target.closest('[data-a]'); if (!b) return; Audio.resume(); Audio.play('click');
       const a = b.dataset.a;
       if (a === 'play') this.app.newRun({});
-      if (a === 'coop') this.app.newRun({ host: true });
+      if (a === 'coop') { if (ONLINE) this.app.newRun({ host: true }); else this.showNoOnline(); }
       if (a === 'lineup') this.showLineup();
       if (a === 'locker') this.showLocker();
       if (a === 'trophies') this.showTrophies();
@@ -230,6 +231,11 @@ export class Menus {
       S[k] = v; this.app.applySettings();
     }));
   }
+  // preview builds (e.g. an embedded page that blocks WebRTC) have no online rooms
+  showNoOnline() {
+    this.open(`<h1>PLAY WITH FRIENDS</h1><p style="text-align:center">Online co-op for up to 4 players is part of the full CrazyGames release.<br>In this preview your AI crewmates join the case instead.</p>
+      <div class="row"><button class="btn green" data-a="solo">▶ Play with the AI crew</button><button class="btn" data-a="back">Back</button></div>`, { on: (a) => { this.clear(); if (a === 'solo') this.app.newRun({}); } });
+  }
   showHelp(back) {
     this.open(`<h1>HOW TO PLAY</h1><div style="width:min(660px,88vw);font-size:18px">
       <p>A freak blizzard buried the village while your crew of lovable crooks was hiding out. <b>Dig tunnels</b>, <b>scavenge</b> houses, <b>warm up by fires</b>, crack the <b>rescue frequency</b> and <b>call for help</b> before you all turn into popsicles!</p>
@@ -254,7 +260,7 @@ export class Menus {
   showPause() {
     const g = this.game; if (!g) return;
     this.uiOpen(true);
-    const canInvite = !(g.net && g.net.isClient);
+    const canInvite = ONLINE && !(g.net && g.net.isClient);
     const players = g.remotes.size + 1;
     this.open(`<h1>PAUSED</h1><p style="text-align:center">Case #${g.caseNo}: ${g.caseTitle} · ${fmtTime(g.time)}</p>
       <div class="col" style="margin-top:10px">

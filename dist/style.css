@@ -257,3 +257,5 @@ body.is-touch .clickstart { display: none; }
   .mtitle { left: 16px; top: 12px; }
   .itemname { bottom: 90px; font-size: 18px; }
 }
+/* pointer-lock fallback: the cursor is hidden, the crosshair stays centred */
+body.fakelock canvas { cursor: none; }

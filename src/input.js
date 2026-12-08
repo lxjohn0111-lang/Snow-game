@@ -4,6 +4,8 @@ export const Input = {
   mouse: [false, false, false], mEdge: [false, false, false], mUp: [false, false, false],
   dx: 0, dy: 0, wheel: 0,
   locked: false, canvas: null, isTouch: false, enabled: false,
+  // fallback when the browser/frame refuses pointer lock: look by moving the mouse, turn at the screen edges
+  fake: false, everLocked: false, mx: null, my: null, _lt: 0,
   joy: { x: 0, y: 0, active: false }, touchLookId: null,
   onLockChange: null, onKey: null,
 
@@ -14,6 +16,7 @@ export const Input = {
     addEventListener('keydown', e => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       if (block.has(e.code) || (e.ctrlKey && e.code === 'KeyW')) e.preventDefault();
+      if (this.fake && this.locked && e.code === 'Escape') { this.setFakeLock(false); return; }
       if (!this.keys.has(e.code)) this.edge.add(e.code);
       this.keys.add(e.code);
       this.onKey && this.onKey(e.code, e);
@@ -25,11 +28,14 @@ export const Input = {
       this.mouse[e.button] = true; this.mEdge[e.button] = true;
     });
     addEventListener('mouseup', e => { if (this.mouse[e.button]) this.mUp[e.button] = true; this.mouse[e.button] = false; });
-    addEventListener('mousemove', e => { if (this.locked) { this.dx += e.movementX; this.dy += e.movementY; } });
+    addEventListener('mousemove', e => { this.mx = e.clientX; this.my = e.clientY; if (this.locked) { this.dx += e.movementX; this.dy += e.movementY; } });
+    document.addEventListener('mouseout', e => { if (!e.relatedTarget) this.mx = this.my = null; });
     addEventListener('wheel', e => { if (this.locked) this.wheel += Math.sign(e.deltaY); }, { passive: true });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
+    document.addEventListener('pointerlockerror', () => { if (!this.everLocked && !this.isTouch) this.setFakeLock(true); });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
+      if (this.locked) this.everLocked = true;
       if (!this.locked) { this.keys.clear(); this.mouse = [false, false, false]; }
       this.onLockChange && this.onLockChange(this.locked);
     });
@@ -37,15 +43,33 @@ export const Input = {
   },
   lock() {
     if (this.isTouch) return;
-    try { const p = this.canvas.requestPointerLock({ unadjustedMovement: false }); if (p && p.catch) p.catch(() => { try { this.canvas.requestPointerLock(); } catch (e) { } }); } catch (e) { }
+    if (this.fake) { this.setFakeLock(true); return; }
+    const fail = () => { if (!this.everLocked) this.setFakeLock(true); };
+    if (!this.canvas.requestPointerLock) { fail(); return; }
+    try { const p = this.canvas.requestPointerLock(); if (p && p.catch) p.catch(fail); } catch (e) { fail(); }
   },
-  unlock() { if (document.pointerLockElement) document.exitPointerLock(); },
+  unlock() { if (this.fake) { this.setFakeLock(false); return; } if (document.pointerLockElement) document.exitPointerLock(); },
+  setFakeLock(on) {
+    this.fake = true;
+    if (this.locked === on) return;
+    this.locked = on; document.body.classList.toggle('fakelock', on);
+    if (!on) { this.keys.clear(); this.mouse = [false, false, false]; }
+    this.onLockChange && this.onLockChange(on);
+  },
   down(code) { return this.keys.has(code); },
   pressed(code) { return this.edge.has(code); },
   released(code) { return this.up.has(code); },
   mDown(b) { return this.mouse[b]; },
   mPressed(b) { return this.mEdge[b]; },
-  consumeLook() { const r = [this.dx, this.dy]; this.dx = 0; this.dy = 0; return r; },
+  consumeLook() {
+    const now = performance.now(), dt = Math.min(0.05, (now - this._lt) / 1000); this._lt = now;
+    if (this.fake && this.locked && this.mx !== null) {
+      const ez = Math.max(36, innerWidth * 0.08), ey = Math.max(30, innerHeight * 0.08);
+      if (this.mx < ez) this.dx -= 700 * dt * (1 - this.mx / ez); else if (this.mx > innerWidth - ez) this.dx += 700 * dt * (1 - (innerWidth - this.mx) / ez);
+      if (this.my < ey) this.dy -= 350 * dt * (1 - this.my / ey); else if (this.my > innerHeight - ey) this.dy += 350 * dt * (1 - (innerHeight - this.my) / ey);
+    }
+    const r = [this.dx, this.dy]; this.dx = 0; this.dy = 0; return r;
+  },
   moveAxis() {
     let x = 0, y = 0;
     if (this.down('KeyW') || this.down('ArrowUp') || this.down('KeyZ')) y += 1;
