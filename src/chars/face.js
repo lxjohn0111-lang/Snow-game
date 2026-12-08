@@ -22,8 +22,8 @@ export function paintFace(canvas, f, expression = 'normal') {
   sh.addColorStop(0, 'rgba(255,255,255,0.10)'); sh.addColorStop(1, 'rgba(0,0,0,0.0)');
   g.fillStyle = sh; g.fillRect(0, 0, S, S);
 
-  const eyeY = C + 22 + (f.eyeY || 0), eyeDX = 64 + (f.eyeGap || 0);
-  const mouthY = C + 118 + (f.mouthY || 0);
+  const eyeY = C + 34 + (f.eyeY || 0), eyeDX = 78 + (f.eyeGap || 0);
+  const mouthY = C + 150 + (f.mouthY || 0);
 
   // under-layers: stubble, beard shadow, wrinkles, freckles, blush
   if (f.stubble) {
@@ -42,9 +42,9 @@ export function paintFace(canvas, f, expression = 'normal') {
   }
   if (f.blush !== false) {
     for (const s of [-1, 1]) {
-      const gr = g.createRadialGradient(C + s * 128, eyeY + 70, 4, C + s * 128, eyeY + 70, 48);
+      const gr = g.createRadialGradient(C + s * 142, eyeY + 80, 4, C + s * 142, eyeY + 80, 52);
       gr.addColorStop(0, f.blushColor || 'rgba(255,110,120,0.55)'); gr.addColorStop(1, 'rgba(255,110,120,0)');
-      g.fillStyle = gr; ell(g, C + s * 128, eyeY + 70, 50, 36); g.fill();
+      g.fillStyle = gr; ell(g, C + s * 142, eyeY + 80, 54, 40); g.fill();
     }
   }
   if (f.freckles) {
@@ -69,18 +69,16 @@ export function paintFace(canvas, f, expression = 'normal') {
   if (f.mask) {
     g.fillStyle = f.mask;
     g.beginPath();
-    g.moveTo(C - eyeDX - 72, eyeY - 18);
-    g.quadraticCurveTo(C - eyeDX - 40, eyeY - 62, C, eyeY - 36);
-    g.quadraticCurveTo(C + eyeDX + 40, eyeY - 62, C + eyeDX + 72, eyeY - 18);
-    g.quadraticCurveTo(C + eyeDX + 70, eyeY + 50, C + eyeDX - 10, eyeY + 44);
-    g.quadraticCurveTo(C, eyeY + 30, C - eyeDX + 10, eyeY + 44);
-    g.quadraticCurveTo(C - eyeDX - 70, eyeY + 50, C - eyeDX - 72, eyeY - 18);
+    g.moveTo(C - eyeDX - 92, eyeY - 20);
+    g.quadraticCurveTo(C - eyeDX - 50, eyeY - 92, C, eyeY - 50);
+    g.quadraticCurveTo(C + eyeDX + 50, eyeY - 92, C + eyeDX + 92, eyeY - 20);
+    g.quadraticCurveTo(C + eyeDX + 88, eyeY + 70, C + eyeDX - 10, eyeY + 64);
+    g.quadraticCurveTo(C, eyeY + 44, C - eyeDX + 10, eyeY + 64);
+    g.quadraticCurveTo(C - eyeDX - 88, eyeY + 70, C - eyeDX - 92, eyeY - 20);
     g.fill();
-    // ties going around the head
-    g.fillRect(0, eyeY - 22, C - eyeDX - 60, 26); g.fillRect(C + eyeDX + 60, eyeY - 22, S, 26);
-    g.fillStyle = 'rgba(255,255,255,0.15)'; ell(g, C - eyeDX, eyeY - 30, 40, 8); g.fill();
+    g.fillRect(0, eyeY - 26, C - eyeDX - 80, 30); g.fillRect(C + eyeDX + 80, eyeY - 26, S, 30);
+    g.fillStyle = 'rgba(255,255,255,0.16)'; ell(g, C - eyeDX, eyeY - 46, 50, 9); g.fill(); ell(g, C + eyeDX, eyeY - 46, 50, 9); g.fill();
   }
-
   // ---- eyes ----
   const type = f.eyes || 'sleepy';
   const blink = expression === 'blink';
@@ -89,7 +87,7 @@ export function paintFace(canvas, f, expression = 'normal') {
   for (const s of [-1, 1]) {
     if (f.eyepatch && s === -1) continue;
     const ex = C + s * eyeDX, ey = eyeY;
-    let rx = 34 * (f.eyeSize || 1), ry = 40 * (f.eyeSize || 1);
+    let rx = 55 * (f.eyeSize || 1), ry = 64 * (f.eyeSize || 1);
     if (f.twitchy && s === 1) { rx *= 1.25; ry *= 1.25; }
     if (blink || type === 'squint' || (happy && type !== 'wide')) {
       g.strokeStyle = OUT; g.lineWidth = 8; g.lineCap = 'round';
@@ -104,9 +102,9 @@ export function paintFace(canvas, f, expression = 'normal') {
     g.fillStyle = '#ffffff'; ell(g, ex, ey, rx, ry); g.fill();
     g.lineWidth = 6; g.strokeStyle = OUT; g.stroke();
     // pupil
-    let px = ex, py = ey + 4, pr = 9 * (f.pupil || 1);
-    if (type === 'shifty') px += s * 0 + 13;
-    if (type === 'cross') px -= s * 12;
+    let px = ex, py = ey + 8, pr = 12.5 * (f.pupil || 1);
+    if (type === 'shifty') px += 18;
+    if (type === 'cross') px -= s * 16;
     if (type === 'wide' || type === 'cute') pr *= 1.5;
     if (cold) pr *= 0.85;
     if (f.iris) { g.fillStyle = f.iris; ell(g, px, py, pr * 1.7, pr * 1.8); g.fill(); }
@@ -141,16 +139,16 @@ export function paintFace(canvas, f, expression = 'normal') {
   const bt = f.brows || 'thick';
   if (bt !== 'none') {
     g.strokeStyle = f.browColor || f.hairColor || '#3a2618'; g.lineCap = 'round';
-    g.lineWidth = { thick: 15, thin: 7, angry: 14, worried: 11, uni: 15, raised: 11, bushy: 22 }[bt] || 12;
-    const by = eyeY - 58 - (cold ? 6 : 0) - (happy ? 6 : 0);
-    if (bt === 'uni') { g.beginPath(); g.moveTo(C - eyeDX - 34, by + 4); g.quadraticCurveTo(C, by - 10, C + eyeDX + 34, by + 4); g.stroke(); }
+    g.lineWidth = { thick: 17, thin: 8, angry: 16, worried: 13, uni: 17, raised: 13, bushy: 24 }[bt] || 13;
+    const by = eyeY - 74 - (cold ? 6 : 0) - (happy ? 6 : 0);
+    if (bt === 'uni') { g.beginPath(); g.moveTo(C - eyeDX - 34, by + 4); g.quadraticCurveTo(C, by - 10, C + eyeDX + 42, by + 4); g.stroke(); }
     else for (const s of [-1, 1]) {
       const ex = C + s * eyeDX;
       g.beginPath();
-      if (bt === 'angry') { g.moveTo(ex - s * 30, by + 12); g.lineTo(ex + s * 30, by - 8); }
-      else if (bt === 'worried' || cold) { g.moveTo(ex - s * 30, by - 8); g.lineTo(ex + s * 30, by + 8); }
+      if (bt === 'angry') { g.moveTo(ex - s * 38, by + 16); g.lineTo(ex + s * 38, by - 8); }
+      else if (bt === 'worried' || cold) { g.moveTo(ex - s * 38, by - 10); g.lineTo(ex + s * 38, by + 8); }
       else if (bt === 'raised' && s === 1) { g.moveTo(ex - 30, by - 4); g.quadraticCurveTo(ex, by - 26, ex + 30, by - 8); }
-      else { g.moveTo(ex - 32, by + 4); g.quadraticCurveTo(ex, by - 10, ex + 32, by + 4); }
+      else { g.moveTo(ex - 40, by + 4); g.quadraticCurveTo(ex, by - 12, ex + 40, by + 4); }
       g.stroke();
       if (bt === 'bushy') { g.lineWidth = 8; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(ex + k * 12, by); g.lineTo(ex + k * 14, by - 16); g.stroke(); } g.lineWidth = 22; }
       if (f.scar && s === 1) { // scar through right brow
@@ -167,7 +165,7 @@ export function paintFace(canvas, f, expression = 'normal') {
   if (expression === 'cold') mt = 'gritted';
   if (expression === 'happy') mt = mt === 'gap' || mt === 'tongue' ? mt : 'grin';
   if (expression === 'hurt') mt = 'o';
-  const mw = 46 * (f.mouthW || 1);
+  const mw = 56 * (f.mouthW || 1);
   g.lineCap = 'round'; g.lineJoin = 'round';
   const inside = '#7a2a2a', tongue = '#e2777a';
   if (mt === 'smirk') {
