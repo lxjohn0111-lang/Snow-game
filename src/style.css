@@ -1,0 +1,3 @@
+@font-face { font-family: 'Lilita One'; src: url('fonts/lilita-one-latin-400-normal.woff2') format('woff2'); font-display: block; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #9fb3cc; }
+canvas { display: block; }
