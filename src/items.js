@@ -336,7 +336,7 @@ export function shovelModel(big = false) {
   const L = big ? 1.05 : 0.95;
   g.add(mesh(new THREE.CylinderGeometry(0.022, 0.025, L, 10), wood, 0, L / 2, 0));
   g.add(mesh(new THREE.TorusGeometry(0.045, 0.014, 6, 14), M({ color: '#2a2d33', roughness: 0.5 }), 0, L + 0.04, 0, 0, Math.PI / 2));
-  const bladeMat = M({ color: big ? '#c0392b' : '#3a3f47', roughness: 0.45, metalness: 0.4 });
+  const bladeMat = M({ color: big ? '#c0392b' : '#7d8794', roughness: 0.4, metalness: 0.35 });
   const bw = big ? 0.34 : 0.28, bh = big ? 0.32 : 0.27;
   const blade = new RoundedBoxGeometry(bw, bh, 0.03, 3, 0.012);
   const p = blade.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, p.getZ(i) + Math.pow(x / (bw / 2), 2) * 0.035 - (y < 0 ? 0 : 0)); }

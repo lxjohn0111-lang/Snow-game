@@ -228,11 +228,16 @@ export function generateVillage(seed, opts = {}) {
   for (let x = 2; x < WORLD; x += 5) for (const z of [1.5, WORLD - 1.5]) if (rng.chance(0.8)) outer.push([x + rng.range(-1.5, 1.5), z, rng.next()]);
   for (let z = 2; z < WORLD; z += 5) for (const x of [1.5, WORLD - 1.5]) if (rng.chance(0.8)) outer.push([x, z + rng.range(-1.5, 1.5), rng.next()]);
   const treeMat = M.flat;
-  const addTrees = (list, segs, shadow) => {
+  // trees are instanced per 32m cell so the camera & shadow frustums can cull whole patches
+  const addTrees = (list, segs, shadow, cell) => {
     for (let v = 0; v < 2; v++) {
-      const sub = list.filter(t => (t[2] > 0.55 ? 1 : 0) === v);
-      if (!sub.length) continue;
-      const im = new THREE.InstancedMesh(makeTreeGeometry(v, segs), treeMat, sub.length);
+      const all = list.filter(t => (t[2] > 0.55 ? 1 : 0) === v);
+      if (!all.length) continue;
+      const geo = makeTreeGeometry(v, segs);
+      const cells = new Map();
+      for (const t of all) { const k = Math.floor(t[0] / cell) + ',' + Math.floor(t[1] / cell); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(t); }
+      for (const sub of cells.values()) {
+      const im = new THREE.InstancedMesh(geo, treeMat, sub.length);
       const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
       sub.forEach((t, i) => {
         const sc = 0.8 + (t[2] * 7.31 % 1) * 0.45;
@@ -244,10 +249,11 @@ export function generateVillage(seed, opts = {}) {
       im.castShadow = shadow; im.receiveShadow = true;
       im.computeBoundingSphere();
       world.group.add(im);
+      }
     }
   };
-  addTrees(treeSpots, 40, true);
-  addTrees(outer, 14, false);
+  addTrees(treeSpots, 24, true, 32);
+  addTrees(outer, 10, false, 80);
   for (const t of treeSpots) world.colliders.add(t[0] - 0.4, 0, t[1] - 0.4, t[0] + 0.4, 9, t[1] + 0.4, 'tree');
   world.trees = treeSpots;
 
@@ -566,9 +572,10 @@ function buildBuilding(world, b, rng, M) {
 
   // carve the snow out of the interior and the roof prism
   const snow = world.snow;
-  const inner = { x0: -hw + T - 0.12, x1: hw - T + 0.12, z0: -hd + T - 0.12, z1: hd - T + 0.12 };
+  // carve out to the outer face of the walls (and below the floor) so the voxel surface never bleeds into rooms
+  const inner = { x0: -hw - 0.04, x1: hw + 0.04, z0: -hd - 0.04, z1: hd + 0.04 };
   const [ax, az] = toWorld(b, inner.x0, inner.z0), [cx2, cz2] = toWorld(b, inner.x1, inner.z1);
-  snow.carveBox(Math.min(ax, cx2), 0, Math.min(az, cz2), Math.max(ax, cx2), TOP + 0.05, Math.max(az, cz2));
+  snow.carveBox(Math.min(ax, cx2), -1, Math.min(az, cz2), Math.max(ax, cx2), TOP + 0.05, Math.max(az, cz2));
   carveRoof(snow, b, hw + o + 0.05, hd + o + 0.05, ridgeH, rt + 0.36);
   // interior bounds (for "inside building" checks)
   const [ix0, iz0] = toWorld(b, -hw + T, -hd + T), [ix1, iz1] = toWorld(b, hw - T, hd - T);

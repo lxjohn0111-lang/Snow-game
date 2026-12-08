@@ -59,8 +59,8 @@ export class Atmosphere {
     this.sun.castShadow = quality !== 'low';
     const sm = quality === 'high' ? 2048 : 1024;
     this.sun.shadow.mapSize.set(sm, sm);
-    const S = 34;
-    Object.assign(this.sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 140 });
+    const S = 30;
+    Object.assign(this.sun.shadow.camera, { left: -S, right: S, top: S, bottom: -S, near: 1, far: 120 });
     this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.04;
     this.sun.shadow.radius = 3;
     scene.add(this.sun); scene.add(this.sun.target);
