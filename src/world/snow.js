@@ -126,6 +126,7 @@ export class Snow {
       const old = d[n];
       if (sign < 0) {
         let v = ISO + (dist - r) * K;
+        if (j === 0 && v < ISO + 60) v = Math.min(v, ISO - 40); // digging down to the ground clears it properly, no thin crust left
         if (v < old) { v = v < 0 ? 0 : v; removed += old - v; d[n] = v; }
       } else {
         let v = ISO + (r - dist) * K;
@@ -232,7 +233,9 @@ export class Snow {
         const t = (ISO - dv[a]) / (dv[b] - dv[a]);
         sx += cxo[a] + (cxo[b] - cxo[a]) * t; sy += cyo[a] + (cyo[b] - cyo[a]) * t; sz += czo[a] + (czo[b] - czo[a]) * t; cnt++;
       }
-      const px = (i + sx / cnt) * CELL, py = (j + sy / cnt) * CELL, pz = (k + sz / cnt) * CELL;
+      const px = (i + sx / cnt) * CELL, pz = (k + sz / cnt) * CELL;
+      let py = (j + sy / cnt) * CELL;
+      if (py < 0.07) py = -0.04; // a skin of snow lying on the ground would flicker against it (z-fighting): tuck it under
       vmap[((k - bz0) * NY + j) * vw + (i - bx0)] = vc++;
       pos.push(px, py, pz);
       this.gradient(px, py, pz, g);

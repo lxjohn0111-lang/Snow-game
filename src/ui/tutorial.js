@@ -79,6 +79,7 @@ export class Tutorial {
 
   // big "what is the goal" picture card at the start
   showGoal() {
+    if (!this.active) return; // skipped before it appeared
     this.goal.innerHTML = `<div class="gt out">ESCAPE THE VILLAGE!</div>
       <div class="gs">
         <div class="gi"><div class="ic">${PIC.clue}</div><span class="out-s">Find clues</span></div><div class="ga">${ARROW}</div>

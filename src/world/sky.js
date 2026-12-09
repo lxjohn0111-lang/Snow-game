@@ -12,6 +12,7 @@ const KEYS = [ // t, zenith, horizon, sun colour, sun intensity, hemi intensity,
   [1.00, '#0d1633', '#25365a', '#8fa6d8', 0.32, 0.32, '#22304c'],
 ];
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
+const _sr = new THREE.Vector3(), _su = new THREE.Vector3(), _sp = new THREE.Vector3();
 function sampleKeys(t) {
   let i = 0; while (i < KEYS.length - 2 && t > KEYS[i + 1][0]) i++;
   const a = KEYS[i], b = KEYS[i + 1];
@@ -114,8 +115,15 @@ export class Atmosphere {
     // sun
     const ang = lerp(-0.15, Math.PI + 0.15, clamp(this.time01 / 0.92, 0, 1));
     this.sunDir.set(Math.cos(ang) * 0.75, Math.max(0.12, Math.sin(ang)) * 0.9 + 0.12, 0.45).normalize();
-    this.sun.position.copy(camPos).addScaledVector(this.sunDir, 70);
-    this.sun.target.position.copy(camPos);
+    // follow the camera, but only in whole shadow-map texels: a shadow map sliding by fractions of a texel
+    // makes every shadow edge on the ground crawl and shimmer as you walk
+    const sd = this.sunDir, sh = this.sun.shadow;
+    const texel = (sh.camera.right - sh.camera.left) / sh.mapSize.x;
+    _sr.set(0, 1, 0).cross(sd).normalize(); _su.copy(sd).cross(_sr).normalize();
+    const a = Math.round(camPos.dot(_sr) / texel) * texel, b = Math.round(camPos.dot(_su) / texel) * texel, c = camPos.dot(sd);
+    _sp.copy(_sr).multiplyScalar(a).addScaledVector(_su, b).addScaledVector(sd, c);
+    this.sun.target.position.copy(_sp);
+    this.sun.position.copy(_sp).addScaledVector(sd, 70);
     this.sun.color.copy(k.sun);
     this.sun.intensity = k.sunI * (1 - st * 0.75);
     this.hemi.color.copy(k.zen).lerp(new THREE.Color('#ffffff'), 0.45);

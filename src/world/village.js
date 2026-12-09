@@ -838,24 +838,30 @@ function furnish(world, b, L, rng, { hw, hd, doorX }) {
 
 // ---------------- ground & surroundings ----------------
 function makeGround(world) {
+  // What you see wherever you dig down to the ground: trodden, packed snow with the cobbled streets faintly showing through.
   const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d');
   const S = 1024 / WORLD;
-  g.fillStyle = '#7b7d84'; g.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${90 + Math.random() * 40},${90 + Math.random() * 30},${95 + Math.random() * 30},0.35)`; g.fillRect(Math.random() * 1024, Math.random() * 1024, 4 + Math.random() * 8, 3 + Math.random() * 6); }
-  // streets
-  g.fillStyle = '#5f6168';
+  g.fillStyle = '#c8d2df'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 2600; i++) { const v = 185 + Math.random() * 40; g.fillStyle = `rgba(${v - 8},${v},${v + 14},0.35)`; g.beginPath(); g.ellipse(Math.random() * 1024, Math.random() * 1024, 4 + Math.random() * 10, 3 + Math.random() * 7, Math.random() * 3, 0, 7); g.fill(); }
+  // streets under the snow
+  g.fillStyle = 'rgba(120,128,142,0.28)';
   g.fillRect((64 - 6) * S, 0, 12 * S, 1024); g.fillRect(0, (64 - 6) * S, 1024, 12 * S);
   g.beginPath(); g.arc(64 * S, 64 * S, 12 * S, 0, 7); g.fill();
   for (let i = 0; i < 4000; i++) {
     const x = Math.random() * 1024, y = Math.random() * 1024;
     const onStreet = Math.abs(x / S - 64) < 6 || Math.abs(y / S - 64) < 6 || Math.hypot(x / S - 64, y / S - 64) < 12;
     if (!onStreet) continue;
-    g.fillStyle = `rgba(${120 + Math.random() * 50},${120 + Math.random() * 50},${130 + Math.random() * 50},0.6)`;
+    g.fillStyle = `rgba(${105 + Math.random() * 30},${112 + Math.random() * 30},${128 + Math.random() * 30},0.3)`;
     g.beginPath(); g.roundRect(x, y, 5, 4, 2); g.fill();
   }
-  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
+  // boot prints and sparkle
+  for (let i = 0; i < 900; i++) { g.fillStyle = 'rgba(255,255,255,0.55)'; g.fillRect(Math.random() * 1024, Math.random() * 1024, 1.5, 1.5); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  // a faint cold glow, like the tunnel walls, so a dug-out floor isn't a black hole in the shade
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, emissive: 0x2a3d5c, emissiveIntensity: 0.75 });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD), mat);
   m.rotation.x = -Math.PI / 2; m.position.set(WORLD / 2, 0, WORLD / 2); m.receiveShadow = true;
+  world.ground = m;
   return m;
 }
 export function outerHeight(x, z, H) {

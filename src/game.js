@@ -207,7 +207,7 @@ export class Game {
   // ---------------------------------------------------------------- main update
   update(dt) {
     if (!this.ready) return;
-    this.realTime += dt;
+    this.realTime += dt; this.lastDt = dt;
     const P = this.player, w = this.world;
     const playing = !this.paused && !this.over && !this.evacuated;
     if (playing) this.time += dt;

@@ -26,7 +26,7 @@ export class LocalPlayer {
     this.shake = 0; this.inside = null; this.cover = 0; this.fireWarm = 0; this.exposure = 0;
     this.anim = 'idle'; this.animT = 0;
     this.lootBag = []; // valuables carried
-    this.camBob = 0; this.landDip = 0;
+    this.camBob = 0; this.landDip = 0; this.stepLag = 0;
   }
   get pocketCount() { return this.slots.length; }
   spawnAt(x, y, z, yaw) { this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = -0.05; }
@@ -120,19 +120,26 @@ export class LocalPlayer {
     this.landDip = Math.max(0, this.landDip - dt * 3);
     this.shake = Math.max(0, this.shake - dt * 3);
   }
+  // Step up onto a knee-high snow ledge, but only when snow really blocks your feet and there's a top to stand on.
   tryStep(world, dx, dz) {
     const s = world.snow; if (!s) return;
-    const ok = (x, y, z) => s.sdf(x, y + 0.3, z) > 0.27 && s.sdf(x, y + 0.75, z) > 0.27 && s.sdf(x, y + 1.2, z) > 0.27;
+    const x = this.pos.x + dx * 0.34, z = this.pos.z + dz * 0.34;
+    if (s.sdf(x, this.pos.y + 0.22, z) > 0.12) return; // nothing in front of the feet: not a ledge
+    const ok = (y) => s.sdf(x, y + 0.3, z) > 0.27 && s.sdf(x, y + 0.75, z) > 0.27 && s.sdf(x, y + 1.2, z) > 0.27;
     for (const h of [0.3, 0.6]) {
       if (s.sdf(this.pos.x, this.pos.y + h + 1.2, this.pos.z) <= 0.27) return; // no head room to rise
-      const x = this.pos.x + dx * 0.32, z = this.pos.z + dz * 0.32, y = this.pos.y + h;
-      if (ok(x, y, z)) { this.pos.y = y; this.pos.x += dx * 0.08; this.pos.z += dz * 0.08; if (this.vel.y < 0) this.vel.y = 0; this.landDip = Math.max(this.landDip, 0.15); return; }
+      const y = this.pos.y + h;
+      if (ok(y) && s.sdf(x, y - 0.12, z) < 0.2) { // free above, solid snow right under the new footing
+        this.pos.y = y; this.pos.x += dx * 0.08; this.pos.z += dz * 0.08; if (this.vel.y < 0) this.vel.y = 0;
+        this.stepLag -= h; return; // the camera glides up instead of jumping
+      }
     }
   }
   applyCamera(cam, bobOn) {
     const bob = bobOn && this.grounded ? Math.sin(this.camBob) * 0.035 * Math.min(1, this.speed / 4) : 0;
     const shakeX = (Math.random() - 0.5) * this.shake * 0.03, shakeY = (Math.random() - 0.5) * this.shake * 0.03;
-    cam.position.set(this.pos.x, this.pos.y + (this.frozen ? 0.9 : EYE) + Math.abs(bob) - this.landDip * 0.12, this.pos.z);
+    this.stepLag = Math.min(0, this.stepLag * Math.exp(-14 * (this.game.lastDt || 0.016)));
+    cam.position.set(this.pos.x, this.pos.y + (this.frozen ? 0.9 : EYE) + Math.abs(bob) - this.landDip * 0.12 + Math.max(-0.6, this.stepLag), this.pos.z);
     cam.rotation.set(this.pitch + shakeY, this.yaw + shakeX, Math.sin(this.camBob * 0.5) * 0.004 * (bobOn ? 1 : 0), 'YXZ');
   }
   eye(out) { return out.set(this.pos.x, this.pos.y + EYE, this.pos.z); }
