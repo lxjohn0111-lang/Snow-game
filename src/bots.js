@@ -64,10 +64,10 @@ export class Bot {
     // ---- survival ----
     if (this.state !== 'trapped') {
       if (!this.frozen) {
-        const drain = 0.32 * (0.18 + env.exposure * 0.82) * (1 + env.storm * 2.4 * env.exposure) * (1 + env.night * 0.6);
+        const drain = 0.24 * (0.15 + env.exposure * 0.85) * (1 + env.storm * 1.7 * env.exposure) * (1 + env.night * 0.45);
         this.warmth = clamp(this.warmth - (env.stoveRoom ? -2.6 : drain) * dt + env.fireWarm * dt, 0, 100);
         this.hunger = clamp(this.hunger - 0.06 * dt, 0, 100);
-        if (this.warmth <= 0) { this.frozenT += dt; if (this.frozenT > 6) this.freeze(); } else this.frozenT = 0;
+        if (this.warmth <= 0) { this.frozenT += dt; if (this.frozenT > 12) this.freeze(); } else this.frozenT = 0;
       } else if (env.fireWarm > 1.5) { this.frozenT += dt; if (this.frozenT > 5) this.thaw(); }
     }
     if (this.frozen) { this.rig.update(dt, { action: 'frozen' }); this.syncRig(); return; }

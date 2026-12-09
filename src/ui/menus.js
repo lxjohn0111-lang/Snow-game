@@ -253,7 +253,10 @@ export class Menus {
       <p>🔥 Cold drains fast outside, slower in tunnels, and stops by fires or in a room with a lit stove. Blizzards are brutal — get under cover!</p>
       <p>🕵️ Clue notes reveal the frequency digits <i>and</i> where the radio parts are. The radio's signal meter also helps you tune by ear.</p>
       <p>🚁 After the call: clear the helipad, light all 4 beacons, then climb the ladder!</p>
-    </div><div class="row"><button class="btn" data-a="close">Got it!</button></div>`, { on: () => { this.clear(); if (back) back(); else if (this.app.state === 'menu') this.showMain(); else this.showPause(); } });
+    </div><div class="row"><button class="btn blue" data-a="tut">🎓 Play the tutorial</button><button class="btn" data-a="close">Got it!</button></div>`, { on: (a) => {
+      this.clear();
+      if (a === 'tut') { if (this.app.state === 'game' && this.game) { this.game.startTutorial(); this.resume(); } else { Profile.data.tutorialDone = false; Profile.save(); this.app.newRun({}); } return; }
+      if (back) back(); else if (this.app.state === 'menu') this.showMain(); else this.showPause(); } });
   }
 
   // ----------------------------------------------------------- PAUSE

@@ -15,6 +15,7 @@ import { ROSTER, getChar } from './chars/roster.js';
 import { portrait } from './chars/portrait.js';
 import { HUD } from './ui/hud.js';
 import { MapView } from './ui/map.js';
+import { Tutorial } from './ui/tutorial.js';
 import { Input } from './input.js';
 import { Audio } from './audio.js';
 import { Profile } from './save.js';
@@ -43,12 +44,12 @@ export class Game {
     this.opsLog = [];
     this.team = { parts: { antenna: false, battery: false, crystal: false }, installed: false, clues: [false, false, false], called: false, padClear: 0, evac: [] };
     this.heli = { state: 'none', eta: 0, t: 0, pos: new THREE.Vector3(64, 60, -80), yaw: 0, mesh: null };
-    this.weather = { phase: 'calm', t: 0, dur: 150, storm: 0.08 };
+    this.weather = { phase: 'calm', t: 0, dur: 240, storm: 0.08 };
     this.stats = { dug: 0, fires: 0, eaten: 0, searched: 0, rescued: 0, frozen: 0, startCoins: Profile.data.coins };
     this.leftHideout = false; this.evacuated = false;
     this.hold = { target: null, t: 0 };
     this.timers = { netP: 0, netBots: 0, netWS: 0, pad: 0, melt: 0, refill: 0, discover: 0, map: 0 };
-    this.focus = null; this.hintStage = 0; this.hintT = 0;
+    this.focus = null; this.tut = null;
     this.firstPlay = !Profile.data.tutorialDone;
     this.lampSrc = [];
     this.vmBusy = false;
@@ -146,7 +147,8 @@ export class Game {
   start() {
     const H = this.hud;
     Audio.setMusic('calm');
-    setTimeout(() => {
+    if (this.firstPlay) this.startTutorial();
+    else setTimeout(() => {
       H.showCard('THE VILLAGE IS<br>BURIED IN SNOW', `Case #${this.caseNo}: ${this.caseTitle}`, 4.2);
       Audio.play('objective');
     }, 400);
@@ -156,6 +158,11 @@ export class Game {
     const pool = ['choco', 'cocoa', 'handwarmer'];
     for (let i = 0; i < snacks; i++) this.player.give(pool[i]);
     this.updateHUD(0);
+  }
+  startTutorial() {
+    if (this.tut) this.tut.dispose();
+    this.firstPlay = true; this.tut = new Tutorial(this);
+    setTimeout(() => { if (this.tut && !this.over) { this.tut.showGoal(); Audio.play('objective'); } }, 400);
   }
   botLineAll() { /* crew shout from their cabins once the run begins */ for (const b of this.bots) b.sayT = 1 + Math.random() * 6; }
 
@@ -167,13 +174,13 @@ export class Game {
   envAt(x, y, z) {
     const w = this.world, inside = this.insideBuilding(x, y, z);
     const cover = inside ? 1 : w.snow.coverAbove(x, y + 1.2, z);
-    const exposure = inside ? 0.1 : 1 - cover * 0.72;
+    const exposure = inside ? 0.1 : 1 - cover * 0.8;
     let fireWarm = 0, stoveRoom = false;
     for (const f of w.fires) {
       if (!f.lit) continue;
       if (f.kind === 'stove') { if (inside && f.building === inside.id) stoveRoom = true; continue; }
       const d = Math.hypot(f.x - x, (f.y - y) * 0.6, f.z - z), R = f.radius || 4.5;
-      if (d < R) fireWarm += 8 * Math.pow(1 - d / R, 0.6) * (f.kind === 'beacon' ? 0.5 : 1);
+      if (d < R) fireWarm += 10 * Math.pow(1 - d / R, 0.6) * (f.kind === 'beacon' ? 0.5 : 1);
     }
     if (inside && inside.stove != null && w.fires[inside.stove].lit) { stoveRoom = true; fireWarm += 1.5; }
     const night = smoothstep(0.8, 0.98, this.atm.time01);
@@ -182,8 +189,12 @@ export class Game {
   snowOp(k, x, y, z, r, fromBot = false, remote = false) {
     const s = this.world.snow;
     const vol = k === 'c' ? s.carve(x, y, z, r) : s.add(x, y, z, r);
-    this.opsLog.push(k === 'c' ? 0 : 1, Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(z * 100) / 100, Math.round(r * 100) / 100);
-    if (this.net && this.net.active && !remote) { if (!fromBot || this.net.isHost) this.net.send({ t: 'op', o: [k === 'c' ? 0 : 1, x, y, z, r] }); }
+    if (k === 'c' && vol < (remote ? 1e-4 : 0.015)) return vol; // (almost) nothing changed: not worth replicating
+    const o = [k === 'c' ? 0 : 1, Math.round(x * 100) / 100, Math.round(y * 100) / 100, Math.round(z * 100) / 100, Math.round(r * 100) / 100];
+    this.opsLog.push(...o);
+    if (this.net && this.net.active && !remote && (!fromBot || this.net.isHost)) {
+      if (this._opBatch) this._opBatch.push(...o); else this.net.send({ t: 'op', o });
+    }
     return vol;
   }
   botSay(bot, text) {
@@ -311,28 +322,44 @@ export class Game {
   dig() {
     const P = this.player, w = this.world;
     const gl = Profile.perkLevel('gloves');
-    const dur = (P.bigShovel ? 0.3 : 0.36) / (1 + gl * 0.08);
+    const big = P.bigShovel;
+    const dur = (big ? 0.28 : 0.32) / (1 + gl * 0.08);
     P.digCD = dur; this.vm.trigger('dig', dur);
     P.eye(_v); P.dir(_v2);
-    const hit = w.snow.raycast(_v.x, _v.y, _v.z, _v2.x, _v2.y, _v2.z, 2.7);
-    const box = w.colliders.raycast(_v.x, _v.y, _v.z, _v2.x, _v2.y, _v2.z, 2.7, b => b.on);
+    const reach = 3.0;
+    let hit = w.snow.raycast(_v.x, _v.y, _v.z, _v2.x, _v2.y, _v2.z, reach);
+    const box = w.colliders.raycast(_v.x, _v.y, _v.z, _v2.x, _v2.y, _v2.z, reach, b => b.on);
+    if (!hit && !(box.box && box.t < 2.2)) { // plow assist: aiming over a wall you're walking into still digs it
+      const hx = -Math.sin(P.yaw), hz = -Math.cos(P.yaw);
+      for (const h of [0.7, 1.15, 0.3]) { const x = P.pos.x + hx * 0.65, y = P.pos.y + h, z = P.pos.z + hz * 0.65; if (w.snow.solid(x, y, z)) { hit = { x, y, z, dist: 0.9 }; break; } }
+    }
     if (box.box && (!hit || box.t < hit.dist)) {
       if (box.t < 2.2) { setTimeout(() => { Audio.play('clang'); this.fx.spark(_v.x + _v2.x * box.t, _v.y + _v2.y * box.t, _v.z + _v2.z * box.t, { vy: 1, life: 0.3, col: [1, 1, 0.8] }); }, dur * 300); P.shake = 0.4; }
       return;
     }
     if (!hit) return;
-    const R = P.bigShovel ? 0.92 : 0.76;
-    let vol = this.snowOp('c', hit.x + _v2.x * 0.28, hit.y + _v2.y * 0.28, hit.z + _v2.z * 0.28, R * 0.85);
-    // keep tunnels walkable when digging roughly horizontally
-    const horiz = 1 - smoothstep(0.4, 0.8, Math.abs(P.pitch));
-    if (horiz > 0.5) {
-      const hd = Math.hypot(_v2.x, _v2.z) || 1;
-      const cx = hit.x + _v2.x / hd * 0.3, cz = hit.z + _v2.z / hd * 0.3;
-      const fy = P.pos.y;
-      if (Math.abs(hit.y - (fy + 1.0)) < 1.4) { vol += this.snowOp('c', cx, fy + 0.52, cz, R * 0.95); vol += this.snowOp('c', cx, fy + 1.26, cz, R * 0.95); }
+    // the scoop where the shovel lands (all of this swing's snow edits go out as one network message)
+    this._opBatch = [];
+    let vol = this.snowOp('c', hit.x + _v2.x * 0.3, hit.y + _v2.y * 0.3, hit.z + _v2.z * 0.3, big ? 1.0 : 0.85);
+    // plus a body-sized tunnel from you to just past the scoop, so you can always walk into what you dug:
+    // level when looking ahead, a ramp when looking up or down, a shaft when looking straight up/down
+    const ap = Math.abs(P.pitch);
+    if (ap < 1.05) {
+      const slope = Math.sign(P.pitch) * clamp((ap - 0.3) * 1.15, 0, 0.72);
+      const hx = -Math.sin(P.yaw), hz = -Math.cos(P.yaw), k = Math.tan(slope);
+      const R = big ? 1.08 : 0.98;
+      const len = Math.hypot(hit.x - P.pos.x, hit.z - P.pos.z) + (big ? 1.0 : 0.8);
+      let y0 = P.pos.y + R - 0.02; // floor stays at your feet...
+      // ...and a level tunnel stays level: keep the floor of the tunnel you're already in, even if you've ridden up its side
+      const T = this.lastTunnel;
+      if (slope === 0 && T && Math.hypot(P.pos.x - T.x, P.pos.z - T.z) < 4 && Math.abs(y0 - T.y0) < 0.6) y0 = Math.min(y0, T.y0);
+      for (let d = 0.35; d <= len + 0.01; d += 0.45) vol += this.snowOp('c', P.pos.x + hx * d, y0 + Math.max(-1.6, d * k), P.pos.z + hz * d, R);
+      this.lastTunnel = { x: P.pos.x + hx * len, z: P.pos.z + hz * len, y0: y0 + Math.max(-1.6, len * k) };
     }
+    const batch = this._opBatch; this._opBatch = null;
+    if (batch.length && this.net && this.net.active) this.net.send({ t: 'op', o: batch });
     this.stats.dug += vol; Profile.data.stats.dug += vol;
-    P.hunger = Math.max(0, P.hunger - 0.06 * (1 - Profile.perkLevel('belly') * 0.07));
+    P.hunger = Math.max(0, P.hunger - 0.03 * (1 - Profile.perkLevel('belly') * 0.07));
     P.shake = 0.35;
     this.fx.snowBurst(hit.x + _v2.x * 0.15, hit.y, hit.z + _v2.z * 0.15, -_v2.x * 0.35, 0.6, -_v2.z * 0.35, 12, 0.8);
     Audio.play('dig');
@@ -1037,27 +1064,7 @@ export class Game {
     for (const r of this.remotes.values()) anchors.set(r.id, { x: r.pos.x, y: r.pos.y + 2.35, z: r.pos.z });
     H.updateBubbles(this.camera, anchors, innerWidth, innerHeight);
     // tutorial hints
-    this.updateHints(dt);
-  }
-  updateHints(dt) {
-    const H = this.hud, P = this.player;
-    if (!this.firstPlay || this.evacuated) { H.hint(null); return; }
-    this.hintT += dt;
-    const w = this.world;
-    const stages = [
-      () => [`<span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span> to move · <span class="key">Mouse</span> to look`, this.hintT > 6 || P.speed > 1 && this.hintT > 2.5],
-      () => [`Search the crate: hold <span class="key">E</span>`, w.containers.some(c => c.kind === 'starter' && c.searched) || this.leftHideout || this.hintT > 30],
-      () => [`Open the door <span class="key">E</span> then <span class="key">Left Click</span> to dig through the snow`, this.stats.dug > 3 || this.leftHideout],
-      () => [`<span class="key">Right Click</span> packs snow · <span class="key">Space</span> jump · <span class="key">Shift</span> run`, this.hintT > 9],
-      () => [`<span class="key">C</span> compass — the gold needle points to your goal · <span class="key">M</span> map`, this.hintT > 10],
-      () => [`<span class="key">2</span>-<span class="key">4</span> select items · <span class="key">Left Click</span> eat/use · <span class="key">G</span> share/drop`, this.hintT > 10],
-      () => [`Feeling cold? Stand by a fire or a lit stove`, this.hintT > 8],
-    ];
-    if (Input.isTouch) { H.hint(null); return; }
-    if (this.hintStage >= stages.length) { H.hint(null); if (!Profile.data.tutorialDone) { Profile.data.tutorialDone = true; Profile.save(); } return; }
-    const [html, done] = stages[this.hintStage]();
-    H.hint(html);
-    if (done) { this.hintStage++; this.hintT = 0; }
+    if (this.tut) this.tut.update(dt);
   }
   unlockAch(id) { const a = Profile.unlock(id); if (a) { this.hud.toast(`🏆 ${a.name} (+${a.reward})`, null, 'gold'); Audio.play('achieve'); } }
   toggleMap(on = !this.map.open) { this.map.show(on); if (on) { this.timers.map = 0; Audio.play('click'); } }
@@ -1217,7 +1224,7 @@ export class Game {
       }
       case 'op': {
         if (net.isHost) net.send(m, null, from);
-        const o = m.o; this.snowOp(o[0] === 0 ? 'c' : 'a', o[1], o[2], o[3], o[4], false, true);
+        const o = m.o; for (let i = 0; i + 4 < o.length; i += 5) this.snowOp(o[i] === 0 ? 'c' : 'a', o[i + 1], o[i + 2], o[i + 3], o[i + 4], false, true);
         break;
       }
       case 'ev': {
@@ -1261,6 +1268,7 @@ export class Game {
   setFov(f) { if (this.camera) { this.camera.fov = f; this.camera.updateProjectionMatrix(); } }
   dispose() {
     this.ready = false;
+    if (this.tut) { this.tut.dispose(); this.tut = null; }
     this.scene.traverse(o => {
       if (o.geometry) o.geometry.dispose();
       if (o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) { for (const k in m) { const v = m[k]; if (v && v.isTexture) v.dispose(); } m.dispose(); } }

@@ -105,6 +105,9 @@ export class LocalPlayer {
     if (this.grounded && !this.wasGrounded && prevY < -4) { Audio.play('land'); this.landDip = Math.min(1, -prevY / 12); this.game.vm.state.land = this.landDip; }
     this.wasGrounded = this.grounded;
     if (this.grounded && this.vel.y < 0) this.vel.y = 0;
+    // walk up knee-high drifts and ledges instead of getting stuck on them
+    const want = Math.hypot(wx, wz);
+    if (want > 0.5 && this.grounded && !this.frozen && !(this.sel === 0 && Input.mDown(0)) && Math.hypot(this.vel.x, this.vel.z) < want * 0.45) this.tryStep(world, wx / want, wz / want); // (not while digging: the shovel clears the way)
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     this.moving = this.speed > 0.5 && (mv.x || mv.y);
     this.sprinting = sprint && this.moving;
@@ -116,6 +119,15 @@ export class LocalPlayer {
     this.camBob += dt * this.speed * 2.1;
     this.landDip = Math.max(0, this.landDip - dt * 3);
     this.shake = Math.max(0, this.shake - dt * 3);
+  }
+  tryStep(world, dx, dz) {
+    const s = world.snow; if (!s) return;
+    const ok = (x, y, z) => s.sdf(x, y + 0.3, z) > 0.27 && s.sdf(x, y + 0.75, z) > 0.27 && s.sdf(x, y + 1.2, z) > 0.27;
+    for (const h of [0.3, 0.6]) {
+      if (s.sdf(this.pos.x, this.pos.y + h + 1.2, this.pos.z) <= 0.27) return; // no head room to rise
+      const x = this.pos.x + dx * 0.32, z = this.pos.z + dz * 0.32, y = this.pos.y + h;
+      if (ok(x, y, z)) { this.pos.y = y; this.pos.x += dx * 0.08; this.pos.z += dz * 0.08; if (this.vel.y < 0) this.vel.y = 0; this.landDip = Math.max(this.landDip, 0.15); return; }
+    }
   }
   applyCamera(cam, bobOn) {
     const bob = bobOn && this.grounded ? Math.sin(this.camBob) * 0.035 * Math.min(1, this.speed / 4) : 0;
@@ -134,19 +146,19 @@ export class LocalPlayer {
     const coldMul = (env.coldMul || 1) * (1 - gearCold) * (this.buffWarm > 0 ? 0.5 : 1);
     this.buffWarm = Math.max(0, this.buffWarm - dt);
     // warmth
-    let drain = 0.42 * (0.18 + env.exposure * 0.82) * (1 + env.storm * 2.6 * env.exposure) * (1 + env.night * 0.7) * coldMul;
+    let drain = 0.3 * (0.15 + env.exposure * 0.85) * (1 + env.storm * 1.8 * env.exposure) * (1 + env.night * 0.5) * coldMul;
     if (this.hunger <= 0) drain *= 1.35;
     if (env.stoveRoom) drain = -2.6;
     let gain = env.fireWarm;
     this.warmth = clamp(this.warmth - drain * dt + gain * dt, 0, 100);
     // hunger
     const hm = (env.hungerMul || 1) * (this.sprinting ? 1.7 : 1);
-    this.hunger = clamp(this.hunger - 0.1 * hm * dt, 0, 100);
+    this.hunger = clamp(this.hunger - 0.07 * hm * dt, 0, 100);
     // health
     let hp = 0;
-    if (this.warmth <= 0) hp -= 2.2;
-    if (this.hunger <= 0) hp -= 0.45;
-    if (this.warmth > 45 && this.hunger > 25) hp += 0.35;
+    if (this.warmth <= 0) hp -= 1.3;
+    if (this.hunger <= 0) hp -= 0.3;
+    if (this.warmth > 40 && this.hunger > 20) hp += 0.6;
     const before = this.health;
     this.health = clamp(this.health + hp * dt, 0, 100);
     if (this.health < before - 0.01 && Math.floor(before / 10) !== Math.floor(this.health / 10)) { Audio.play('hurt'); this.game.hud.flash('cold'); }

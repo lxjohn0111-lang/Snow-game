@@ -6,6 +6,20 @@ Frostbury buried under snow. Dig tunnels, scavenge supplies, keep warm by fires,
 clue notes, repair the ranger radio, call for a helicopter, and get the crew out — solo with
 AI crewmates or with up to 4 players.
 
+## First case: interactive tutorial
+
+New players start with a picture-first tutorial (`src/ui/tutorial.js`): a goal card (find clues → fix the radio →
+fly away), then one step at a time — look, walk, search the crate, grab the loot, open the door, dig, tunnel out,
+dig up to the surface, compass — each shown as the key / mouse button / touch button to press plus a few words,
+with a bouncing marker on the thing to use and a tick when it's done. Short tips pop up when you get cold or hungry
+during the first case. Skip with Enter (✕ on touch); replay from *How to play → Play the tutorial*.
+
+## Digging
+
+Each swing digs a body-sized tunnel (about 2 m wide and tall) from you to just past where the shovel lands:
+level when you look ahead, a ramp when you look up or down, a shaft when you look straight up or down. Hold the
+dig button and walk to plow through snow at walking pace; knee-high drifts are stepped over automatically.
+
 ## Build & run
 
 ```bash

@@ -71,15 +71,15 @@ export function moveCharacter(world, pos, vel, dt, radius = 0.3, height = 1.35) 
         const cy = pos.y + sph[si];
         // --- snow ---
         if (snow) {
-          const sd = snow.sdf(pos.x, cy, pos.z);
-          if (sd < radius) {
+          const sd = snow.sdf(pos.x, cy, pos.z), rs = si === 0 ? radius : radius * 0.85; // slimmer upper body: less snagging in tunnels
+          if (sd < rs) {
             snow.gradient(pos.x, cy, pos.z, _g);
             const l = Math.hypot(_g.x, _g.y, _g.z);
             if (l > 1e-3) {
               let nx = -_g.x / l, ny = -_g.y / l, nz = -_g.z / l;
               // bias towards standing on things for the foot sphere
               if (si === 0 && ny > 0.35) { ny = 1; nx *= 0.2; nz *= 0.2; const ll = Math.hypot(nx, ny, nz); nx /= ll; ny /= ll; nz /= ll; }
-              const push = Math.min(0.25, radius - sd);
+              const push = Math.min(0.25, rs - sd);
               pos.x += nx * push; pos.y += ny * push; pos.z += nz * push;
               const vn = vel.x * nx + vel.y * ny + vel.z * nz;
               if (vn < 0) { vel.x -= vn * nx; vel.y -= vn * ny; vel.z -= vn * nz; }
