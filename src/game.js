@@ -528,7 +528,7 @@ export class Game {
       // occlusion: snow & walls
       const sh = w.snow.raycast(_v.x, _v.y, _v.z, dx / d, dy / d, dz / d, d - 0.35);
       if (sh) return;
-      const bh = w.colliders.raycast(_v.x, _v.y, _v.z, dx / d, dy / d, dz / d, d - 0.3, b => b.on && b.tag !== 'furn' && b !== own && b.tag !== 'tree');
+      const bh = w.colliders.raycast(_v.x, _v.y, _v.z, dx / d, dy / d, dz / d, d - 0.3, b => b.on && b.tag !== 'furn' && b !== own && b.tag !== 'tree' && b.tag !== 'floor');
       if (bh.box) return;
       bestS = s; best = mk;
     };

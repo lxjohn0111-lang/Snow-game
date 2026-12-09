@@ -354,11 +354,13 @@ function buildBuilding(world, b, rng, M) {
   const doorW = b.type === 'garage' ? 1.3 : 1.1, doorH = 2.15;
   b.doorX = doorX;
   // foundation + floor
-  L.box('stone', w + 0.3, 0.3, d + 0.3, 0, 0.0, 0, 0x9aa0aa);
-  L.box('wood', w - T * 2, 0.06, d - T * 2, 0, FLOOR - 0.03, 0, b.type === 'diner' ? 0xd9d2c4 : 0xc99a6b, { uv: 0.5 });
+  // (no two faces may share a plane: the foundation stops 4 cm under the floorboards, or the GPU flickers between them)
+  L.box('stone', w + 0.3, 0.3, d + 0.3, 0, FLOOR - 0.04 - 0.15, 0, 0x9aa0aa);
+  L.box('wood', w, 0.1, d, 0, FLOOR - 0.05, 0, b.type === 'diner' ? 0xd9d2c4 : 0xc99a6b, { uv: 0.5 });
+  addBoxL(world, b, -hw, -0.6, -hd, hw, FLOOR, hd, 'floor'); // you stand on the boards (and loot lands on them)
   if (b.type === 'diner') { // checker floor
     for (let i = -hw + T + 0.5; i < hw - T; i += 1) for (let j = -hd + T + 0.5; j < hd - T; j += 1) if (((i + j) | 0) % 2 === 0)
-      L.box('flat', 0.98, 0.01, 0.98, i, FLOOR + 0.005, j, 0x2e3440);
+      L.box('flat', 0.98, 0.01, 0.98, i, FLOOR + 0.008, j, 0x2e3440);
   }
   // ceiling
   L.box('wood', w - T * 2, 0.08, d - T * 2, 0, TOP - 0.04, 0, 0xb88a5c);
@@ -689,7 +691,7 @@ function furnish(world, b, L, rng, { hw, hd, doorX }) {
     cont('woodbox', bx2 + dx * 0.4, bz2 + dz * 0.4, null, 'Wood Box', 0.4);
     return f;
   };
-  const rug = (x, z, w, d, c) => L.box('fabric', w, 0.02, d, x, FLOOR + 0.01, z, c, { round: 0.01 });
+  const rug = (x, z, w, d, c) => L.box('fabric', w, 0.02, d, x, FLOOR + 0.013, z, c, { round: 0.01 });
   const shelfUnit = (x, z, ry, len = 2.2, kind = 'shelf') => {
     const dx = Math.sin(ry), dz = Math.cos(ry);
     L.box('wood', len, 1.9, 0.08, x - dx * 0.25, FLOOR + 0.95, z - dz * 0.25, dark, { ry });

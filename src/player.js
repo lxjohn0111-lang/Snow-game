@@ -100,8 +100,9 @@ export class LocalPlayer {
     if (opts.wind && this.exposure > 0.5) { this.vel.x += opts.wind.x * 0.06 * dt * this.exposure; this.vel.z += opts.wind.z * 0.06 * dt * this.exposure; }
     this.vel.y -= 15 * dt;
     if (Input.pressed('Space') && this.grounded && !this.frozen) { this.vel.y = 5.4; this.grounded = false; Audio.play('jump'); }
-    const prevY = this.vel.y;
+    const prevY = this.vel.y, y0 = this.pos.y;
     this.grounded = moveCharacter(world, this.pos, this.vel, dt, RADIUS, HEIGHT) || (this.vel.y <= 0 && probeGround(world, this.pos, RADIUS));
+    if (this.wasGrounded && prevY < 1 && this.pos.y - y0 > 0.06) this.stepLag -= this.pos.y - y0; // thresholds/porches: glide the camera up
     if (this.grounded && !this.wasGrounded && prevY < -4) { Audio.play('land'); this.landDip = Math.min(1, -prevY / 12); this.game.vm.state.land = this.landDip; }
     this.wasGrounded = this.grounded;
     if (this.grounded && this.vel.y < 0) this.vel.y = 0;
