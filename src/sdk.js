@@ -1,6 +1,12 @@
 // CrazyGames SDK v3 wrapper. Every call is guarded so the game also runs without the SDK
 // (local dev, ad-blockers, other portals). Docs: https://docs.crazygames.com/sdk/
-const S = { sdk: null, ready: false, env: 'none', gameplay: false, settings: { muteAudio: false, disableChat: false }, listeners: [], adPlaying: false };
+const S = { sdk: null, ready: false, env: 'none', gameplay: false, settings: { muteAudio: false, disableChat: false }, listeners: [], adPlaying: false, dataOff: false };
+
+function dataErr(e) {
+  const code = e && (e.code || e.message);
+  if (code && String(code).includes('dataModuleDisabled')) { S.dataOff = true; console.warn('[sdk] data module disabled - enable "Progress Save: CrazyGames SDK data module" in the submission'); }
+  else console.warn('[sdk] data error', e);
+}
 
 function cg() { return (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) || null; }
 
@@ -68,13 +74,20 @@ export const SDK = {
     return null;
   },
 
-  // ---- data (cloud save when logged in, local otherwise) ----
+  // ---- data ----
+  // On CrazyGames all progress goes through the SDK data module only (it keeps guests in its own
+  // localStorage and syncs logged-in players to their account; the page reloads on login/logout).
+  // Plain localStorage is used only where there is no SDK (local dev, the preview build), or if the
+  // portal has the data module switched off (dataModuleDisabled) so progress is never lost.
+  get cloudSave() { return S.ready && !!S.sdk.data && !S.dataOff; },
   getItem(k) {
-    try { if (S.ready && S.sdk.data) { const v = S.sdk.data.getItem(k); if (v != null) return v; } } catch (e) { }
+    if (this.cloudSave) { try { return S.sdk.data.getItem(k); } catch (e) { dataErr(e); } }
     try { return localStorage.getItem(k); } catch (e) { return null; }
   },
   setItem(k, v) {
-    try { if (S.ready && S.sdk.data) S.sdk.data.setItem(k, v); } catch (e) { }
+    if (this.cloudSave) { try { S.sdk.data.setItem(k, v); return; } catch (e) { dataErr(e); } }
     try { localStorage.setItem(k, v); } catch (e) { }
   },
+  // 'desktop' | 'tablet' | 'mobile' from CrazyGames device detection (null without the SDK)
+  get deviceType() { try { return (S.ready && S.sdk.user && S.sdk.user.systemInfo && S.sdk.user.systemInfo.device && S.sdk.user.systemInfo.device.type) || null; } catch (e) { return null; } },
 };

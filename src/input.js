@@ -1,4 +1,5 @@
 // Unified input: keyboard + mouse (pointer lock) + touch controls (virtual joystick / buttons).
+import { SDK } from './sdk.js';
 export const Input = {
   keys: new Set(), edge: new Set(), up: new Set(),
   mouse: [false, false, false], mEdge: [false, false, false], mUp: [false, false, false],
@@ -11,7 +12,9 @@ export const Input = {
 
   init(canvas) {
     this.canvas = canvas;
-    this.isTouch = (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches;
+    // CrazyGames' own device detection wins (a touch-screen laptop is still a desktop); otherwise sniff
+    const dev = SDK.deviceType;
+    this.isTouch = dev ? dev !== 'desktop' : (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches;
     const block = new Set(['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Backquote']);
     addEventListener('keydown', e => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;

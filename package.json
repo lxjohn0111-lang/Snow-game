@@ -8,7 +8,8 @@
     "build": "node build.mjs",
     "build:artifact": "node build.mjs --artifact",
     "dev": "node build.mjs --watch",
-    "serve": "node serve.mjs"
+    "serve": "node serve.mjs",
+    "pack:crazygames": "node build.mjs && node tools/pack-crazygames.mjs"
   },
   "dependencies": {
     "@fontsource/lilita-one": "^5.3.1",

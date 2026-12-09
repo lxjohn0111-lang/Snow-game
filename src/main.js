@@ -41,7 +41,8 @@ function loadingUI() {
 function pickQuality() {
   const q = Profile.data.settings.quality;
   if (q !== 'auto') return q;
-  const touch = (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches;
+  const dev = SDK.deviceType;
+  const touch = dev ? dev !== 'desktop' : (('ontouchstart' in window) || navigator.maxTouchPoints > 0) && matchMedia('(pointer: coarse)').matches;
   if (touch) return 'low';
   const mem = navigator.deviceMemory || 8;
   return mem <= 4 ? 'low' : 'med';
@@ -88,7 +89,7 @@ async function boot() {
   app.applySettings();
   // audio unlock on first interaction
   const unlock = () => { Audio.resume(); };
-  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); addEventListener('touchstart', unlock);
+  addEventListener('pointerdown', unlock); addEventListener('keydown', unlock); addEventListener('touchstart', unlock); addEventListener('touchend', unlock); // (kept on: iOS needs a gesture to resume after interruptions)
   // pointer lock / pause handling
   Input.onLockChange = (locked) => {
     const g = app.game;

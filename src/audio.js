@@ -35,7 +35,7 @@ class AudioEngine {
     this.applyVolumes();
     this._musicT = c.currentTime + 0.5; this._step = 0;
   }
-  resume() { if (!this.ctx) this.init(); if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); }
+  resume() { if (!this.ctx) this.init(); if (this.ctx && (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted')) this.ctx.resume(); } // iOS: 'interrupted' after calls/backgrounding
   setVolumes(v) { Object.assign(this.vol, v); this.applyVolumes(); }
   setMuted(m) { this.muted = m; this.applyVolumes(); }
   duck(on) { this._duck = on ? 0 : 1; this.applyVolumes(); }

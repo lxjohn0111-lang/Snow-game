@@ -28,15 +28,21 @@ npm run build      # bundles src/ into dist/
 npm run serve      # http://localhost:8080
 ```
 
-Upload the contents of `dist/` (index.html, game.js, style.css, fonts/) to CrazyGames as an HTML5 game.
+For CrazyGames, run `npm run pack:crazygames`. It writes `crazygames-upload/cold-case-crew-crazygames.zip`,
+which holds one self-contained `index.html` (code, styles and font inlined; only the CrazyGames SDK script is loaded
+from CrazyGames). Upload that zip. The same folder has the store preview videos (landscape 1920×1080 and portrait
+1080×1620) and the description and controls text in `STORE-TEXT.md`.
 
 ## CrazyGames SDK (v3)
 
 `src/sdk.js` wraps the SDK with safe fallbacks when it is not available:
 loadingStart/Stop, gameplayStart/Stop (on pause, menus, map, death screens), happytime on
 escape, midgame ads between cases, rewarded ads (thaw out, double loot), invite links and the
-invite button for co-op rooms (`roomId` invite param), mute/chat settings, user name and cloud
-data for the save profile.
+invite button for co-op rooms (`roomId` invite param), mute/chat settings, user name, and the
+**data module** for the save profile: on CrazyGames all progress (coins, XP, characters, perks, achievements,
+settings) is read and written only through `CrazyGames.SDK.data`, so it syncs to the player's account. Plain
+localStorage is used only without the SDK. Select *Progress Save → Data Module* in the submission. Mobile
+controls and quality follow the SDK's device detection (`systemInfo.device.type`).
 
 ## Multiplayer
 
